@@ -2,9 +2,9 @@ import argparse
 import shutil
 import sys
 import time
-import urllib
+import urllib.request
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import gdown
 import numpy as np
@@ -56,9 +56,9 @@ def prepare_market(dataset_path):
     # Market 1501 dataset
     market_1501_path = dataset_path / "Market1501"
     market_1501_zipfile = dataset_path / "market_1501.zip"
-    url = "https://drive.google.com/file/d/0B8-rUzbwVRk0c054eEozWG9COHM/view?resourcekey=0-8nyl7K9_x37HlQm34MmrYQ"
+    url = "https://drive.google.com/uc?id=0B8-rUzbwVRk0c054eEozWG9COHM&resourcekey=0-8nyl7K9_x37HlQm34MmrYQ"
     print("Download Market 1501 dataset")
-    gdown.download(url, output=str(market_1501_zipfile), quiet=False, use_cookies=False, fuzzy=True)
+    gdown.download(url, output=str(market_1501_zipfile), quiet=False, use_cookies=False)
     print("Extract Market 1501 dataset")
     extract_zip(market_1501_zipfile, dataset_path)
     Path(dataset_path / "Market-1501-v15.09.15").rename(market_1501_path)
@@ -87,11 +87,13 @@ def prepare_peta(dataset_path):
     extract_zip(peta_zipfile, peta_path)
     peta_img_path = peta_path / "images"
     peta_img_path.mkdir(parents=True, exist_ok=True)
-    mapping = {row[0]: row[1] for row in np.genfromtxt("peta_file_mapping.txt", dtype=str, delimiter=",")}
+    mapping_path = Path(__file__).with_name("peta_file_mapping.txt")
+    mapping = {source: destination for source, destination in np.genfromtxt(mapping_path, dtype=str, delimiter=",")}
     for file in tqdm(peta_path.glob("*/*/*/*")):
         if file.suffix == ".txt":
             continue
-        shutil.move(file, dataset_path / mapping[str(PurePosixPath(file)).replace(str(dataset_path) + "/", "")])
+        source = file.relative_to(dataset_path).as_posix()
+        shutil.move(file, dataset_path / mapping[source])
 
 
 def prepare_datasets(path):

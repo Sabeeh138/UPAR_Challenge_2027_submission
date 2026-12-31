@@ -2,7 +2,12 @@ name: rws-upar-challenge
 channels:
   - conda-forge
 dependencies:
-  - python
+  - python=3.11
+  - pytorch>=2.0
+  - torchvision
+  - timm
+  - pandas
+  - pillow
   - tqdm
   - notebook
   - gdown

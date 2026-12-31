@@ -22,15 +22,15 @@ Official code repository and technical report source for **UPAR Challenge 2027 T
 
 ## 🏆 Benchmark Highlights
 
-Evaluated across all **33,407 validation crops** of the harmonized UPAR benchmark (PA-100K, PETA, and Market1501):
+The project reports results on **33,407 validation crops** from PA-100K, PETA, and Market1501. The table below uses the same configurations as the [checked-in ablation results](results/tables/ablation_results.csv).
 
-| Metric | Baseline GAP | Proposed ASR-HC | JEV Dual-Head Ensemble (70/30) |
+| Metric | Baseline GAP (0.50) | ASR-HC with source-prior calibration | JEV Dual-Head Ensemble (70/30) |
 | :--- | :---: | :---: | :---: |
-| **Harmonic Mean (HM)** $\uparrow$ | 81.33% | 81.05% | **81.86%** *(State-of-the-Art)* |
+| **Harmonic Mean (HM)** $\uparrow$ | 81.33% | 81.05% | **81.86%** |
 | **Label mean Accuracy (mA)** | **81.70%** | 78.18% | 80.59% |
 | **Instance F1-Score** | 80.97% | **84.15%** | 83.18% |
-| **Instance Accuracy** | 70.08% | **74.99%** *(+4.91%)* | 73.25% |
-| **Instance Precision** | 77.73% | **86.28%** *(+8.55%)* | 82.74% |
+| **Instance Accuracy** | 70.08% | **74.65%** | 73.25% |
+| **Instance Precision** | 77.73% | **83.19%** | 81.47% |
 
 * **Air-Gapped CodaBench Verification:** Verified and evaluated on CodaBench's hidden evaluation test set of **29,248 images** with 0 runtime errors.
 
@@ -64,7 +64,7 @@ Evaluated across all **33,407 validation crops** of the harmonized UPAR benchmar
        [JEV Shared-Stem Dual-Head Ensemble: 0.70 P_base + 0.30 P_asr]
                                      │
                                      ▼
-                      [Winning HM: 81.86% (40 Attributes)]
+                      [Reported HM: 81.86% (40 Attributes)]
 ```
 
 ### 1. Anatomical Strip Routing (ASR-HC Head)
@@ -85,7 +85,7 @@ Evaluated across all **33,407 validation crops** of the harmonized UPAR benchmar
 * Reuses the frozen backbone features across both Baseline GAP and ASR-HC heads in a **single forward pass**.
 * Blends the global sensitivity of GAP with the localized precision of ASR-HC:
   $$P_{\text{ensemble}} = 0.70 \cdot P_{\text{baseline}} + 0.30 \cdot P_{\text{ASR-HC}}$$
-  yielding an overall state-of-the-art **81.86% Harmonic Mean**.
+  yielding the highest reported validation harmonic mean in the ablation table, **81.86%**.
 
 ---
 
@@ -119,36 +119,53 @@ Evaluated across all **33,407 validation crops** of the harmonized UPAR benchmar
 
 ## 🚀 Quickstart & Setup
 
+Run the commands below from the repository root. The repository contains annotation CSVs, code, and reported results. Obtain the raw image crops separately and train or supply your own checkpoint for real inference.
+
 ### 1. Environment Installation
+
 ```bash
 conda env create -f environment.yml
 conda activate rws-upar-challenge
 ```
 
-### 2. Download Datasets
-Prepare the harmonized UPAR challenge datasets (PA-100K, PETA, Market1501):
-```bash
-python download_datasets.py
-```
+The environment includes PyTorch, torchvision, and timm. The smoke tests run on CPU. Use a CUDA-enabled PyTorch build for GPU training.
 
-### 3. Verification & Smoke Tests
-Run the standalone test suites to verify pure-PyTorch forward passes, gradient flows, and air-gapped sandboxes:
+### 2. Verification & Smoke Tests
+
+The standalone scripts exercise model forward passes, gradients, calibration, and the exported inference archive using synthetic inputs. They run without the challenge images or pretrained weights.
+
 ```bash
 python test_smoke_jev_asrhc.py
 python test_verify_all_3_fixes.py
 ```
 
-### 4. Running Evaluation Pipeline
-To reproduce validation benchmark results on the 33,407 validation crops:
+To exercise the training, evaluation, and export commands together on a small subset, run a dry run. If the image crops are missing, the pipeline uses synthetic crops. The resulting metrics and archive are for smoke testing. The scratch output directory keeps the tracked ablation tables intact.
+
 ```bash
-python src/run_pipeline.py
+python src/run_pipeline.py --dry-run --dry-run-samples 4 --batch-size 2 --results-dir scratch/dry-run
 ```
 
-### 5. Packaging CodaBench Code Submission
-Generate an air-gapped submission archive containing FP16 model weights, vendored dependencies, and `run.py`:
+### 3. Download Datasets
+
+Prepare the PA-100K, PETA, and Market1501 images under `data/`. The default Track 1 annotation files are `data/annotations/task1/train/gt.csv` and `data/annotations/task1/val/gt.csv`.
+
 ```bash
-python -c "from src.run_pipeline import export_codabench_code_submission; export_codabench_code_submission()"
+python download_datasets.py --data-dir data
 ```
+
+### 4. Train and Evaluate on Real Images
+
+The main pipeline trains both heads, evaluates the validation split, and exports prediction and code archives. Use `--fail-on-missing-images` so the run stops if it cannot read a required crop.
+
+```bash
+python src/run_pipeline.py --data-root data --fail-on-missing-images --results-dir scratch/full-run
+```
+
+For the GPU-oriented training workflow, use `scripts/train_stratified_fast.py` or open the [cloud training notebook](UPAR_2027_Cloud_GPU_Train.ipynb). The script also saves a standalone FP16 checkpoint under its results directory.
+
+### 5. Package a CodaBench Submission
+
+After training, use the `predictions/codabench_code_submission_asrhc.zip` generated under the selected results directory. It contains the trained FP16 weights, training-split calibration priors, and inference worker. When calling `export_codabench_code_submission` directly, pass both the trained model and its fitted calibrator. Calling it without either can use fallback weights or priors.
 
 ---
 
